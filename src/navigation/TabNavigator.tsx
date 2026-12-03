@@ -1,6 +1,7 @@
 import React from 'react';
-import { Pressable, View, Text, Platform } from 'react-native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Pressable, View, Text, Platform, StyleSheet } from 'react-native';
+import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { CommonActions } from '@react-navigation/native';
 import { Home, ShieldCheck, Search, ShoppingBag, UserRound } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, useNavColors } from '../theme/tokens';
@@ -13,50 +14,181 @@ import { ProfileScreen } from '../screens/profile/ProfileScreen';
 
 const Tab = createBottomTabNavigator<TabParamList>();
 
-function SearchTabBarButton({ onPress, accessibilityState }: any) {
-  const focused = accessibilityState?.selected;
+/** Extra transparent headroom above the white bar so the raised Search circle is never clipped. */
+const TAB_BAR_OVERHANG = 18;
+const SEARCH_CIRCLE_SIZE = 44;
+
+function CustomTabBar({ state, descriptors, navigation, insets }: BottomTabBarProps) {
   const nav = useNavColors();
+  const hasHomeIndicator = insets.bottom > 0;
+  const bottomPadding = hasHomeIndicator ? insets.bottom : Platform.OS === 'ios' ? 8 : 10;
+  const barHeight = (Platform.OS === 'ios' ? 54 : 58) + bottomPadding;
+  const horizontalInset = Math.max(insets.left, insets.right);
+
   return (
-    <Pressable
-      onPress={onPress}
+    <View
+      pointerEvents="box-none"
       style={{
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'flex-start',
-        paddingTop: 0,
+        height: barHeight + TAB_BAR_OVERHANG,
+        marginTop: -TAB_BAR_OVERHANG,
+        zIndex: 20,
+        elevation: 8,
+        overflow: 'visible',
       }}
     >
+      {/* Visible white bar background starting below the transparent overhang */}
       <View
+        pointerEvents="none"
         style={{
-          width: 44,
-          height: 44,
-          borderRadius: 22,
-          backgroundColor: colors.brand[600],
-          borderWidth: 3.5,
-          borderColor: nav.screenBackground,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginTop: -16,
-          shadowColor: colors.brand[500],
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.3,
-          shadowRadius: 6,
-          elevation: 5,
+          position: 'absolute',
+          top: TAB_BAR_OVERHANG,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: nav.screenBackground,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: nav.border,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: -4 },
+          shadowOpacity: nav.dark ? 0.3 : 0.06,
+          shadowRadius: 10,
+          elevation: 6,
+        }}
+      />
+
+      <View
+        pointerEvents="box-none"
+        accessibilityRole="tablist"
+        style={{
+          flex: 1,
+          flexDirection: 'row',
+          paddingHorizontal: horizontalInset,
+          zIndex: 2,
+          elevation: 8,
         }}
       >
-        <Search color="#ffffff" size={18} />
+        {state.routes.map((route, index) => {
+          const focused = index === state.index;
+          const { options } = descriptors[route.key]!;
+          const label =
+            typeof options.tabBarLabel === 'string'
+              ? options.tabBarLabel
+              : typeof options.title === 'string'
+                ? options.title
+                : route.name;
+          const color = focused ? nav.tabActive : nav.tabInactive;
+
+          const onPress = () => {
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (!focused && !event.defaultPrevented) {
+              navigation.dispatch({
+                ...CommonActions.navigate({ name: route.name, merge: true }),
+                target: state.key,
+              });
+            }
+          };
+
+          const onLongPress = () => {
+            navigation.emit({
+              type: 'tabLongPress',
+              target: route.key,
+            });
+          };
+
+          if (route.name === 'Search') {
+            return (
+              <Pressable
+                key={route.key}
+                onPress={onPress}
+                onLongPress={onLongPress}
+                accessibilityRole="tab"
+                accessibilityLabel={label}
+                accessibilityState={{ selected: focused }}
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  justifyContent: 'flex-start',
+                  paddingTop: 4,
+                  paddingBottom: bottomPadding,
+                }}
+              >
+                <View
+                  style={{
+                    width: SEARCH_CIRCLE_SIZE,
+                    height: SEARCH_CIRCLE_SIZE,
+                    borderRadius: SEARCH_CIRCLE_SIZE / 2,
+                    backgroundColor: colors.brand[600],
+                    borderWidth: 3.5,
+                    borderColor: nav.screenBackground,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    shadowColor: colors.brand[500],
+                    shadowOffset: { width: 0, height: 4 },
+                    shadowOpacity: 0.3,
+                    shadowRadius: 6,
+                    elevation: 10,
+                  }}
+                >
+                  <Search color="#ffffff" size={18} />
+                </View>
+                <Text
+                  allowFontScaling={false}
+                  style={{
+                    fontSize: 10,
+                    lineHeight: 13,
+                    fontWeight: '700',
+                    color,
+                    marginTop: 2,
+                  }}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          }
+
+          return (
+            <Pressable
+              key={route.key}
+              onPress={onPress}
+              onLongPress={onLongPress}
+              accessibilityRole="tab"
+              accessibilityLabel={label}
+              accessibilityState={{ selected: focused }}
+              style={{
+                flex: 1,
+                marginTop: TAB_BAR_OVERHANG,
+                alignItems: 'center',
+                justifyContent: 'flex-start',
+                paddingTop: 7,
+                paddingBottom: bottomPadding,
+              }}
+            >
+              <View style={{ height: 22, alignItems: 'center', justifyContent: 'center' }}>
+                {options.tabBarIcon?.({ focused, color, size: 22 })}
+              </View>
+              <Text
+                allowFontScaling={false}
+                numberOfLines={1}
+                style={{
+                  fontSize: 10,
+                  lineHeight: 13,
+                  fontWeight: '700',
+                  color,
+                  marginTop: 3,
+                }}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
-      <Text
-        style={{
-          fontSize: 10,
-          fontWeight: '700',
-          color: focused ? nav.tabActive : nav.tabInactive,
-          marginTop: 2,
-        }}
-      >
-        Search
-      </Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -64,31 +196,16 @@ function SearchTabBarButton({ onPress, accessibilityState }: any) {
 export function TabNavigator() {
   const nav = useNavColors();
   const insets = useSafeAreaInsets();
-  // Safe bottom padding: On iPhones with home indicator, insets.bottom is typically 34.
-  // On older iPhones (SE, 8) with home button, insets.bottom is 0.
-  const hasHomeIndicator = insets.bottom > 0;
-  const bottomPadding = hasHomeIndicator ? insets.bottom : (Platform.OS === 'ios' ? 8 : 10);
-  const tabHeight = (Platform.OS === 'ios' ? 52 : 56) + bottomPadding;
 
   return (
-    <Tab.Navigator initialRouteName="ShopTab"
+    <Tab.Navigator
+      initialRouteName="ShopTab"
+      safeAreaInsets={insets}
+      tabBar={(props) => <CustomTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: nav.tabActive,
         tabBarInactiveTintColor: nav.tabInactive,
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '700', marginBottom: hasHomeIndicator ? 0 : 4 },
-        tabBarStyle: {
-          borderTopColor: nav.border,
-          backgroundColor: nav.screenBackground,
-          height: tabHeight,
-          paddingBottom: bottomPadding,
-          paddingTop: 6,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: -4 },
-          shadowOpacity: nav.dark ? 0.3 : 0.06,
-          shadowRadius: 10,
-          elevation: 8,
-        },
         lazy: true,
       }}>
       <Tab.Screen
@@ -107,10 +224,7 @@ export function TabNavigator() {
       <Tab.Screen
         name="Search"
         component={SearchScreen}
-        options={{
-          tabBarLabel: 'Search',
-          tabBarButton: (props) => <SearchTabBarButton {...props} />,
-        }}
+        options={{ tabBarLabel: 'Search' }}
       />
       <Tab.Screen
         name="ShopTab"

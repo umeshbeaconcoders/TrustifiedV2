@@ -53,12 +53,16 @@ export function ShopScreen() {
     [navigation],
   );
 
-  const { data: sectionsRes, isLoading, isError, isRefetching, refetch } = useShopSections();
+  const { data: sectionsRes, isLoading, isError, isRefetching, refetch } = useShopSections({ featured: true });
   const { data: shopBannersRes, refetch: refetchBanners } = useBanners('shop');
   const { data: footerBannersRes } = useBanners('footer');
   const { data: brandsRes, refetch: refetchBrands } = useShopBrands();
 
   const sections = useMemo(() => sectionsRes?.data ?? [], [sectionsRes]);
+  const featuredSections = useMemo(
+    () => sections.filter((s) => (s.products?.length ?? 0) > 0),
+    [sections],
+  );
   const shopBanners = useMemo(() => shopBannersRes?.data ?? [], [shopBannersRes]);
   const footerBanners = useMemo(() => footerBannersRes?.data ?? [], [footerBannersRes]);
   const brands: Brand[] = useMemo(() => (Array.isArray(brandsRes?.data) ? brandsRes.data : []), [brandsRes]);
@@ -117,12 +121,15 @@ export function ShopScreen() {
         </View>
       );
     }
+    if (sections.length > 0) {
+      return null;
+    }
     return (
       <View className="px-5 py-12">
         <EmptyState title="The shop is being stocked" description="Check back soon — shoppable products will appear here." />
       </View>
     );
-  }, [isLoading, isError]);
+  }, [isLoading, isError, sections.length]);
 
   const listFooter = useMemo(
     () => (
@@ -248,7 +255,7 @@ export function ShopScreen() {
 
       <View className="flex-1">
         <FlashList
-          data={sections}
+          data={featuredSections}
           keyExtractor={keyExtractor}
           renderItem={renderSection}
           estimatedItemSize={360}

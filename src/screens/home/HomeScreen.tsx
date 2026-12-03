@@ -238,8 +238,8 @@ export function HomeScreen() {
   const { width: SCREEN_WIDTH } = Dimensions.get('window');
   const DRAWER_WIDTH = SCREEN_WIDTH * 0.75;
 
-  // Latest Reports shows only products that passed — expired and failed ones are left out.
-  const { data: passFail, isLoading: reportsLoading, refetch: refetchPassFail } = useReports('pass-fail', { per_page: 6, status: 'pass' });
+  // Latest Reports shows only featured products that passed — expired and failed ones are left out.
+  const { data: passFail, isLoading: reportsLoading, refetch: refetchPassFail } = useReports('pass-fail', { per_page: 6, status: 'pass', featured: true });
   // Every certified brand (all pages) — the strip must never be cut off at a page size.
   const { data: brandList = [], refetch: refetchBrands } = useAllCertifiedBrands();
   const { data: offersRes, refetch: refetchOffers } = useOffers();

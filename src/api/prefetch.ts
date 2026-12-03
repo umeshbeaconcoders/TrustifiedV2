@@ -31,12 +31,16 @@ function matchSlug(list: unknown, slug: string): Product | undefined {
 export function findCachedProductBySlug(slug: string): Product | undefined {
   if (!slug) return undefined;
 
-  // 1. Shop sections cache (each section already embeds its initial products)
-  const sectionsEnvelope = queryClient.getQueryData<Envelope<ShopSectionWithProducts[]>>(['shop', 'sections']);
-  if (sectionsEnvelope?.data) {
-    for (const section of sectionsEnvelope.data) {
-      const found = matchSlug(section.products, slug);
-      if (found) return found;
+  // 1. Shop sections cache (both featured and unfiltered section entries)
+  const sectionQueries = queryClient.getQueriesData<Envelope<ShopSectionWithProducts[]>>({
+    queryKey: ['shop', 'sections'],
+  });
+  for (const [, sectionsEnvelope] of sectionQueries) {
+    if (sectionsEnvelope?.data) {
+      for (const section of sectionsEnvelope.data) {
+        const found = matchSlug(section.products, slug);
+        if (found) return found;
+      }
     }
   }
 
@@ -86,14 +90,14 @@ export function findCachedProductBySlug(slug: string): Product | undefined {
 export function prefetchBootData(): void {
   void queryClient
     .prefetchQuery({
-      queryKey: ['shop', 'sections'],
-      queryFn: ({ signal }) => api.get<Envelope<ShopSectionWithProducts[]>>('/shop/sections', undefined, signal),
+      queryKey: ['shop', 'sections', { featured: true }],
+      queryFn: ({ signal }) => api.get<Envelope<ShopSectionWithProducts[]>>('/shop/sections', { featured: true }, signal),
       staleTime: 5 * 60_000,
     })
     .then(() => {
-      const res = queryClient.getQueryData<Envelope<ShopSectionWithProducts[]>>(['shop', 'sections']);
+      const res = queryClient.getQueryData<Envelope<ShopSectionWithProducts[]>>(['shop', 'sections', { featured: true }]);
       const thumbUrls: (string | null | undefined)[] = [];
-      for (const sec of (res?.data ?? []).slice(0, 4)) {
+      for (const sec of (res?.data ?? []).filter((s) => (s.products?.length ?? 0) > 0).slice(0, 4)) {
         for (const prod of (sec.products ?? []).slice(0, 4)) {
           thumbUrls.push(prod.image_url);
         }
@@ -136,8 +140,9 @@ export function prefetchSecondaryTabsData(): void {
   });
 
   void queryClient.prefetchQuery({
-    queryKey: ['reports', 'pass-fail', { per_page: 6, status: 'pass' }],
-    queryFn: ({ signal }) => api.get<Paginated<Product>>('/reports/pass-fail', { per_page: 6, status: 'pass' }, signal),
+    queryKey: ['reports', 'pass-fail', { per_page: 6, status: 'pass', featured: true }],
+    queryFn: ({ signal }) =>
+      api.get<Paginated<Product>>('/reports/pass-fail', { per_page: 6, status: 'pass', featured: true }, signal),
     staleTime: 2 * 60_000,
   });
 

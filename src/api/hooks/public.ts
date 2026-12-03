@@ -39,6 +39,7 @@ export interface ListParams {
   brand?: string;
   category?: string;
   sub_category?: string;
+  featured?: boolean;
   [key: string]: string | number | boolean | null | undefined;
 }
 
@@ -331,10 +332,16 @@ export function useVerifyCertificate(certificateNumber: string | undefined) {
 /* ---------- shop (affiliate showcase — separate from reports) ---------- */
 
 /** Visible shop categories (sort order), each with its sub categories and first products. */
-export function useShopSections() {
+export function useShopSections({ featured }: { featured?: boolean } = {}) {
+  const isFeatured = Boolean(featured);
   return useQuery({
-    queryKey: ['shop', 'sections'],
-    queryFn: ({ signal }) => api.get<Envelope<ShopSectionWithProducts[]>>('/shop/sections', undefined, signal),
+    queryKey: ['shop', 'sections', { featured: isFeatured }],
+    queryFn: ({ signal }) =>
+      api.get<Envelope<ShopSectionWithProducts[]>>(
+        '/shop/sections',
+        isFeatured ? { featured: true } : undefined,
+        signal,
+      ),
     staleTime: 5 * 60_000,
   });
 }
